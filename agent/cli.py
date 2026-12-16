@@ -55,11 +55,17 @@ Examples:
     parser.add_argument("--context", "-c", help="Additional context for the analysis")
     parser.add_argument("--iocs", nargs="+", metavar="IOC", help="IOCs for enrichment report")
     parser.add_argument("--explain", "-e", metavar="TECHNIQUE", help="Explain an OSINT technique")
-    parser.add_argument("--model", default="claude-3-5-sonnet-20241022", help="Claude model to use")
+    parser.add_argument("--model", default="claude-opus-5", help="Claude model to use")
+    parser.add_argument(
+        "--fallback-model",
+        default=None,
+        help="Smaller model to try if --model is unavailable "
+        "(default: $OSINT_FALLBACK_MODEL or claude-sonnet-5-5; '' turns it off)",
+    )
     parser.add_argument("--no-stream", action="store_true", help="Disable streaming output")
 
     args = parser.parse_args()
-    agent = OSINTAgent(model=args.model)
+    agent = OSINTAgent(model=args.model, fallback_model=args.fallback_model)
 
     if args.iocs:
         result = agent.generate_ioc_report(args.iocs)
