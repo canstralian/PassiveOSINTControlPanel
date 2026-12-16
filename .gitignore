@@ -29,5 +29,5 @@ htmlcov/
 *.swp
 .DS_Store
 
-# Runtime artifacts (per CLAUDE.md)
+# Runtime artifacts (per AGENTS.md)
 runs/
