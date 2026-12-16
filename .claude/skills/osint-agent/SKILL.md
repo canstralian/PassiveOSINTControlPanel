@@ -5,13 +5,13 @@ description: Domain knowledge for the Claude-powered OSINT expert agent in agent
 
 # OSINT Agent Module
 
-The `agent/` module provides a `claude-opus-4-7` powered OSINT expert (`OSINTAgent`).
+The `agent/` module provides a `claude-opus-5` powered OSINT expert (`OSINTAgent`).
 Requires `ANTHROPIC_API_KEY` env var.
 
 ## Key design decisions
 
 - **Prompt caching:** `OSINT_SYSTEM_PROMPT` (~2000 tokens) has `cache_control: {"type": "ephemeral"}`. One cached block is optimal — do not split the system prompt.
-- **Adaptive thinking:** Always `thinking={"type": "adaptive"}`. Never use `budget_tokens` — deprecated on `claude-opus-4-7`.
+- **Adaptive thinking:** Always `thinking={"type": "adaptive"}`. Never use `budget_tokens` — rejected with a 400 by `claude-opus-5`.
 - **History format:** Store `response.content` (the full block list, not just `.text`) in conversation history to preserve thinking blocks across turns.
 - **Streaming:** `stream_chat()` calls `stream.get_final_message()` after exhausting `stream.text_stream` to capture complete content blocks for history.
 

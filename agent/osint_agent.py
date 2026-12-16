@@ -1,4 +1,4 @@
-"""OSINT Expert Agent using Claude Opus 4.7 with adaptive thinking and prompt caching."""
+"""OSINT Expert Agent using Claude Opus 5 with adaptive thinking and prompt caching."""
 
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ class OSINTAgent:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "claude-opus-4-7",
+        model: str = "claude-opus-5",
     ) -> None:
         self.client = anthropic.Anthropic(
             api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
