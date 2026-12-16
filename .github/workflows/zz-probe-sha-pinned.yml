@@ -1,0 +1,13 @@
+# Temporary diagnostic: tells which Actions policy causes startup_failure. Delete after.
+name: probe-sha-pinned
+on:
+  push:
+    branches: ["ci-probe/**"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
