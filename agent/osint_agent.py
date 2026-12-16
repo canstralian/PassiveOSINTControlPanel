@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Generator
-from typing import Optional
+from typing import Any, Optional
 
 import anthropic
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_MODEL = "claude-opus-5"
+# Smaller Claude model to try when the primary one is unavailable.
+# Override with OSINT_FALLBACK_MODEL; set it to "" to turn the fallback off.
+DEFAULT_FALLBACK_MODEL = "claude-sonnet-5-5"
+# Model not found, rate limited, server errors and 529 overloaded.
+FALLBACK_STATUSES = frozenset({404, 429, 500, 502, 503, 529})
 
 OSINT_SYSTEM_PROMPT = """You are a senior OSINT analyst and dark web intelligence specialist with \
 over 15 years of experience in digital forensics, threat intelligence, and cyber investigations. \
@@ -128,12 +138,18 @@ class OSINTAgent:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "claude-opus-5",
+        model: str = DEFAULT_MODEL,
+        fallback_model: Optional[str] = None,
     ) -> None:
         self.client = anthropic.Anthropic(
             api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
         )
         self.model = model
+        if fallback_model is None:
+            fallback_model = os.environ.get(
+                "OSINT_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL
+            )
+        self.fallback_model = fallback_model
         self.conversation_history: list[dict] = []
 
     def _build_system(self) -> list[dict]:
@@ -146,16 +162,50 @@ class OSINTAgent:
             }
         ]
 
+    def _request_args(self, model: str) -> dict[str, Any]:
+        """Return the Messages API arguments for one call."""
+        return {
+            "model": model,
+            "max_tokens": 16000,
+            "thinking": {"type": "adaptive"},
+            "system": self._build_system(),
+            "messages": self.conversation_history,
+        }
+
+    def _log_fallback(self, model: str, status: int) -> None:
+        logger.warning(
+            "Claude model %s failed with HTTP %s; falling back to %s",
+            model,
+            status,
+            self.fallback_model,
+        )
+
+    def _with_fallback(self, call: Any) -> Any:
+        """Run call(model) on the primary model, then once on the fallback.
+
+        The SDK has already retried the primary model by the time an error
+        reaches here. Errors outside FALLBACK_STATUSES are raised as is.
+        """
+        try:
+            return call(self.model)
+        except anthropic.APIStatusError as exc:
+            if (
+                not self.fallback_model
+                or self.fallback_model == self.model
+                or exc.status_code not in FALLBACK_STATUSES
+            ):
+                raise
+            self._log_fallback(self.model, exc.status_code)
+            return call(self.fallback_model)
+
     def chat(self, user_message: str) -> str:
         """Send a message and return the full assistant response (non-streaming)."""
         self.conversation_history.append({"role": "user", "content": user_message})
 
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=16000,
-            thinking={"type": "adaptive"},
-            system=self._build_system(),
-            messages=self.conversation_history,
+        response = self._with_fallback(
+            lambda model: self.client.messages.create(
+                **self._request_args(model)
+            )
         )
 
         assistant_text = next(
@@ -170,19 +220,35 @@ class OSINTAgent:
         """Stream a response token-by-token; yields text chunks."""
         self.conversation_history.append({"role": "user", "content": user_message})
 
-        with self.client.messages.stream(
-            model=self.model,
-            max_tokens=16000,
-            thinking={"type": "adaptive"},
-            system=self._build_system(),
-            messages=self.conversation_history,
-        ) as stream:
-            for text in stream.text_stream:
-                yield text
-            final = stream.get_final_message()
+        models = [self.model]
+        if self.fallback_model and self.fallback_model != self.model:
+            models.append(self.fallback_model)
+        for index, model in enumerate(models):
+            yielded = False
+            try:
+                with self.client.messages.stream(
+                    **self._request_args(model)
+                ) as stream:
+                    for text in stream.text_stream:
+                        yielded = True
+                        yield text
+                    final = stream.get_final_message()
+            except anthropic.APIStatusError as exc:
+                # Only switch models before any text has been shown, so a
+                # reply is never half from one model and half from another.
+                is_last = index == len(models) - 1
+                if (
+                    yielded
+                    or is_last
+                    or exc.status_code not in FALLBACK_STATUSES
+                ):
+                    raise
+                self._log_fallback(model, exc.status_code)
+                continue
             self.conversation_history.append(
                 {"role": "assistant", "content": final.content}
             )
+            return
 
     @staticmethod
     @staticmethod
