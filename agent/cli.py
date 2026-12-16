@@ -55,7 +55,7 @@ Examples:
     parser.add_argument("--context", "-c", help="Additional context for the analysis")
     parser.add_argument("--iocs", nargs="+", metavar="IOC", help="IOCs for enrichment report")
     parser.add_argument("--explain", "-e", metavar="TECHNIQUE", help="Explain an OSINT technique")
-    parser.add_argument("--model", default="claude-opus-5", help="Claude model to use")
+    parser.add_argument("--model", default="claude-opus-5-5", help="Claude model to use")
     parser.add_argument(
         "--fallback-model",
         default=None,

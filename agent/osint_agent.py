@@ -11,7 +11,7 @@ import anthropic
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-opus-5"
+DEFAULT_MODEL = "claude-opus-5-5"
 # Smaller Claude model to try when the primary one is unavailable.
 # Override with OSINT_FALLBACK_MODEL; set it to "" to turn the fallback off.
 DEFAULT_FALLBACK_MODEL = "claude-sonnet-5-5"
