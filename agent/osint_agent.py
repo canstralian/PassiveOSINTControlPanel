@@ -1,4 +1,4 @@
-"""OSINT Expert Agent using Claude 3.5 Sonnet with extended thinking and prompt caching."""
+"""OSINT Expert Agent using Claude Opus 4.7 with adaptive thinking and prompt caching."""
 
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ class OSINTAgent:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "claude-3-5-sonnet-20241022",
+        model: str = "claude-opus-4-7",
     ) -> None:
         self.client = anthropic.Anthropic(
             api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
@@ -153,7 +153,7 @@ class OSINTAgent:
         response = self.client.messages.create(
             model=self.model,
             max_tokens=16000,
-            thinking={"type": "enabled", "budget_tokens": 4000},
+            thinking={"type": "adaptive"},
             system=self._build_system(),
             messages=self.conversation_history,
         )
@@ -173,7 +173,7 @@ class OSINTAgent:
         with self.client.messages.stream(
             model=self.model,
             max_tokens=16000,
-            thinking={"type": "enabled", "budget_tokens": 4000},
+            thinking={"type": "adaptive"},
             system=self._build_system(),
             messages=self.conversation_history,
         ) as stream:
